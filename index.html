@@ -204,6 +204,13 @@ const cutA=n=>(S.cuts.find(c=>c.n==n)||{a:'vaca'}).a;
 const lotA=l=>l.a||(l.modo=='suelta'?cutA(Object.keys(l.cuts)[0]):(l.pz?'mvaca':'vaca'));
 const key=(a,n,cat)=>a+'|'+n+'|'+(VAC(a)?cat||'':'');
 const priceOf=(a,n,cat)=>{const k=key(a,n,cat);return S.cp&&S.cp[k]!=null?S.cp[k]:(S.cuts.find(c=>c.a==a&&c.n==n)||S.cuts.find(c=>c.n==n)||{p:0}).p};
+const dIn=t=>new Date(t).toLocaleDateString('en-CA');
+const dOut=(v,keep)=>{if(!v)return keep||Date.now();const[y,m,dd]=v.split('-').map(Number);const t=new Date(keep||Date.now());const r=new Date(y,m-1,dd,t.getHours(),t.getMinutes());return r.getTime()};
+const dTxt=t=>new Date(t).toLocaleDateString('es-PY',{day:'2-digit',month:'2-digit',year:'numeric'});
+const mdesc=x=>x.t=='p'?'Pago'+(x.nota?' ('+x.nota+')':''):(x.items&&x.items.length?x.items.map(i=>iname(i)+' '+kgf(i.kg)).join(', '):'Fiado')+(x.nota?' ('+x.nota+')':'');
+const ledger=cid=>{let b=0;return S.m.filter(x=>x.c==cid).sort((a,b)=>a.d-b.d).map(x=>{b+=x.t=='v'?x.tot:-x.tot;return{...x,bal:b}})};
+const stmtText=cid=>{const c=S.cl.find(x=>x.id==cid),L=ledger(cid),f=L.filter(x=>x.t=='v').reduce((s,x)=>s+x.tot,0),p=L.filter(x=>x.t=='p').reduce((s,x)=>s+x.tot,0);
+ return `*${S.shop||'Carnicería'}*\nEstado de cuenta de ${c.n}\nAl ${dTxt(Date.now())}\n\n`+L.map(x=>`${dTxt(x.d)}  ${mdesc(x)}\n   ${x.t=='p'?'Pagó −':'Fiado +'}${gs(x.tot)}  ·  Saldo ${gs(x.bal)}`).join('\n')+`\n\nTotal fiado: ${gs(f)}\nTotal pagado: ${gs(p)}\n*Saldo a pagar: ${gs(f-p)}*\n¡Gracias!`};
 const iname=i=>i.n+(CAT[i.cat]?' '+CAT[i.cat]:'');
 const res=l=>{const cost=l.kg*l.p,cn=canal(l),ck=Object.values(l.cuts).reduce((s,k)=>s+k,0),venta=Object.entries(l.cuts).reduce((s,[n,k])=>s+k*priceOf(lotA(l),n,l.cat),0);return{cost,cn,ck,venta,gan:venta-cost,merma:cn-ck,margen:cost?(venta-cost)/cost:0}};
 const stock=()=>{if(!S.lots.length)return[];const since=Math.min(...S.lots.map(l=>l.d)),t={};
@@ -251,9 +258,9 @@ cliente(){
  return `<button class="back" data-go="clientes">‹ Clientes</button>
  <div class="big"><small>${esc(c.n)} debe</small><strong>${gs(Math.max(s,0))}</strong><small>${esc(c.t||'')}</small></div>
  <div class="btns"><button class="btn ok" id="cobrar">Cobrar</button><button class="btn" id="fiarle">Fiarle</button></div>
- <button class="btn sec" id="wa">Mandar resumen por WhatsApp</button>
+ <div class="btns"><button class="btn sec" data-go="cuenta">Estado de cuenta</button><button class="btn sec" id="ajuste">Ajustar deuda</button></div>
  <h3 style="margin-top:18px">Historial</h3>
- <div class="list hist">${h.map(x=>`<button class="it ${x.t=='p'?'pay':''}" data-mv="${x.id}"><span class="nm"><b>${x.t=='p'?'Pago':x.items.map(i=>esc(iname(i))+' '+kgf(i.kg)).join(', ')}</b><small>${new Date(x.d).toLocaleDateString('es-PY')} · ${fdate(x.d)}</small></span><span class="am">${x.t=='p'?'− ':''}${gs(x.tot)}</span></button>`).join('')||'<p class="empty">Sin movimientos todavía</p>'}</div>
+ <div class="list hist">${h.map(x=>`<button class="it ${x.t=='p'?'pay':''}" data-mv="${x.id}"><span class="nm"><b>${esc(mdesc(x))}</b><small>${dTxt(x.d)} · ${fdate(x.d)} · tocá para modificar</small></span><span class="am">${x.t=='p'?'− ':''}${gs(x.tot)}</span></button>`).join('')||'<p class="empty">Sin movimientos todavía</p>'}</div>
  <div class="btns"><button class="btn sec" id="editcl">Editar datos</button><button class="btn sec danger" id="delcl">Borrar cliente</button></div>`;
 },
 compras(){
@@ -275,6 +282,14 @@ lote(){
  <p class="note">${l.pz?'Sin repartir':'Hueso, grasa y merma'}: ${kgf(Math.max(0,r.merma))}. Los kilos vienen calculados con porcentajes típicos; corregilos con lo que pesaste.</p>
  <button class="btn sec" id="cplot">Copiar planilla de esta compra</button>
  <button class="btn sec danger" id="dellot" style="margin-top:10px">Borrar esta compra</button>`;
+},
+cuenta(){
+ const c=S.cl.find(x=>x.id==cur),L=ledger(cur),f=L.filter(x=>x.t=='v').reduce((s,x)=>s+x.tot,0),p=L.filter(x=>x.t=='p').reduce((s,x)=>s+x.tot,0),n=x=>gs(x).replace('Gs. ','');
+ return `<button class="back" data-go="cliente">‹ ${esc(c.n)}</button><h3>Estado de cuenta</h3><p class="note" style="margin-top:0">${esc(S.shop||'')} · al ${dTxt(Date.now())}</p>
+ <table class="pl"><thead><tr><th>Fecha</th><th>Detalle</th><th>Movimiento</th><th>Saldo</th></tr></thead><tbody>${L.map(x=>`<tr><td>${dTxt(x.d).slice(0,5)}</td><td style="text-align:left">${esc(mdesc(x))}</td><td class="${x.t=='p'?'':'late'}" style="${x.t=='p'?'color:var(--ok)':''}">${x.t=='p'?'−':'+'}${n(x.tot)}</td><td>${n(x.bal)}</td></tr>`).join('')}</tbody>
+ <tfoot><tr><td colspan="2">Fiado ${n(f)} · Pagado ${n(p)}</td><td>Saldo</td><td>${n(f-p)}</td></tr></tfoot></table>
+ <p class="note">Montos en guaraníes.</p>
+ <div class="btns"><button class="btn" id="wa">Mandar por WhatsApp</button><button class="btn sec" id="cpst">Copiar</button></div>`;
 },
 planilla(){
  const rows=S.cl.map(c=>{const ms=S.m.filter(x=>x.c==c.id),f=ms.filter(x=>x.t=='v').reduce((s,x)=>s+x.tot,0),p=ms.filter(x=>x.t=='p').reduce((s,x)=>s+x.tot,0);return{n:c.n,f,p,s:f-p}}).sort((a,b)=>b.s-a.s);
@@ -313,7 +328,7 @@ const render=()=>{
  <label class="btn sec" style="margin-top:10px;display:grid;place-items:center">Tengo una copia de seguridad<input type="file" id="restore0" accept=".json,application/json" hidden></label></div>`;document.getElementById('shop').textContent='Libreta carnicera';return}
  document.getElementById('shop').textContent=S.shop||'Mi carnicería';
  scr.innerHTML=(view=='inicio'?backupBanner():'')+V[view]();
- const tab={cliente:'clientes',planilla:'clientes',lote:'compras'}[view]||view;
+ const tab={cliente:'clientes',planilla:'clientes',cuenta:'clientes',lote:'compras'}[view]||view;
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.v==tab));
 };
 const go=v=>{view=v;render();scr.scrollTop=0};
@@ -372,11 +387,14 @@ const payDlg=c=>{
  const d=sheet(`<h3>Cobrar a ${esc(c.n)}</h3><p class="note" style="margin-top:0">Debe ${gs(s)}</p>
  <input class="f" id="pay" inputmode="numeric" placeholder="Monto que paga" aria-label="Monto">
  <div class="chips"><button data-q="${s}">Todo</button><button data-q="50000">50.000</button><button data-q="100000">100.000</button><button data-q="${Math.round(s/2/1000)*1000}">La mitad</button></div>
+ <div class="row2" style="margin:0 0 12px"><div><label class="note" for="pd" style="display:block;margin:0 0 4px">Fecha</label><input class="f" type="date" id="pd" value="${dIn(Date.now())}"></div><div><label class="note" for="pn" style="display:block;margin:0 0 4px">Nota (opcional)</label><input class="f" id="pn" placeholder="Ej: entrega"></div></div>
+ <p class="note" id="pr" style="margin-top:0"></p>
  <button class="btn ok" id="okpay">Registrar pago</button>`);
- const i=d.querySelector('#pay');setTimeout(()=>i.focus(),50);
+ const i=d.querySelector('#pay'),pr=d.querySelector('#pr');setTimeout(()=>i.focus(),50);
+ const rest=()=>{const v=num(i.value);pr.textContent=v>0?(v>=s?'Queda al día.':'Paga una parte. Le queda debiendo '+gs(s-v)+'.'):''};i.addEventListener('input',rest);
  d.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.q)i.value=Number(b.dataset.q).toLocaleString('es-PY');
-  if(b.id=='okpay'){const v=num(i.value);if(v>0){const u=addMoves([{id:'m'+Date.now(),c:c.id,t:'p',d:Date.now(),tot:v}]);d.remove();render();toast('Pago de '+gs(v)+' anotado',u)}else i.focus()}
+  if(b.dataset.q){i.value=Number(b.dataset.q).toLocaleString('es-PY');rest()}
+  if(b.id=='okpay'){const v=num(i.value);if(v>0){const u=addMoves([{id:'m'+Date.now(),c:c.id,t:'p',d:dOut(d.querySelector('#pd').value),tot:v,nota:d.querySelector('#pn').value.trim()}]);d.remove();render();toast('Pago de '+gs(v)+' anotado. Saldo: '+gs(saldo(c.id)),u)}else i.focus()}
  });
 };
 
@@ -462,8 +480,7 @@ scr.addEventListener('click',async e=>{
  else if(b.id=='cobrar')payDlg(S.cl.find(c=>c.id==cur));
  else if(b.id=='fiarle'){who=cur;cart=[];go('vender')}
  else if(b.id=='wa'){
-  const c=S.cl.find(x=>x.id==cur),h=S.m.filter(x=>x.c==cur).sort((a,b)=>b.d-a.d).slice(0,5);
-  const t=`Hola ${c.n}, te paso tu cuenta en ${S.shop||'la carnicería'}:\n`+h.map(x=>`• ${new Date(x.d).toLocaleDateString('es-PY')} ${x.t=='p'?'Pago −'+gs(x.tot):x.items.map(i=>iname(i)+' '+kgf(i.kg)).join(', ')+' '+gs(x.tot)}`).join('\n')+`\nSaldo: ${gs(saldo(cur))}\n¡Gracias!`;
+  const c=S.cl.find(x=>x.id==cur),t=stmtText(cur);
   const ph=(c.t||'').replace(/\D/g,'').replace(/^0/,'595');
   if(ph.length>=11){window.open('https://wa.me/'+ph+'?text='+encodeURIComponent(t),'_blank')}
   else{try{await navigator.clipboard.writeText(t);toast('Resumen copiado. Pegalo en WhatsApp')}catch(err){toast('No se pudo copiar')}}
@@ -479,7 +496,22 @@ scr.addEventListener('click',async e=>{
   try{await navigator.clipboard.writeText(t);toast('Planilla copiada')}catch(err){toast('No se pudo copiar en esta vista')}
  }
  else if(b.id=='addcut'){const n=document.getElementById('ncut').value.trim(),p=num(document.getElementById('nprice').value);if(n&&p>0){S.cuts.push({id:'k'+Date.now(),a:pAnim,n,p});save();render();toast('Corte agregado')}else toast('Poné nombre y precio')}
- else if(d.mv){const m=S.m.find(x=>x.id==d.mv);confirmSheet(`¿Borrar este ${m.t=='p'?'pago':'fiado'} de ${gs(m.tot)}?`,()=>{S.m=S.m.filter(x=>x!==m);save();render();toast('Borrado')})}
+ else if(d.mv){const m=S.m.find(x=>x.id==d.mv);
+  const sh=sheet(`<h3>Modificar ${m.t=='p'?'pago':'fiado'}</h3><p class="note" style="margin-top:0">${esc(mdesc(m))}</p>
+  <label class="note" for="em" style="display:block;margin:0 0 4px">Monto</label><input class="f" id="em" inputmode="numeric" value="${Math.round(m.tot).toLocaleString('es-PY')}">
+  <label class="note" for="ed" style="display:block;margin:10px 0 4px">Fecha</label><input class="f" type="date" id="ed" value="${dIn(m.d)}">
+  <label class="note" for="eo" style="display:block;margin:10px 0 4px">Nota</label><input class="f" id="eo" value="${esc(m.nota||'')}">
+  <div style="height:12px"></div><button class="btn" id="okm">Guardar cambios</button><button class="btn sec danger" id="delm" style="margin-top:10px">Borrar</button>`);
+  sh.querySelector('#okm').onclick=()=>{const v=num(sh.querySelector('#em').value);if(!(v>0))return;m.tot=v;m.d=dOut(sh.querySelector('#ed').value,m.d);m.nota=sh.querySelector('#eo').value.trim();save();sh.remove();render();toast('Cambios guardados. Saldo: '+gs(saldo(m.c)))};
+  sh.querySelector('#delm').onclick=()=>{sh.remove();confirmSheet(`¿Borrar este ${m.t=='p'?'pago':'fiado'} de ${gs(m.tot)}?`,()=>{S.m=S.m.filter(x=>x!==m);save();render();toast('Borrado')})}}
+ else if(b.id=='ajuste'){const c=S.cl.find(x=>x.id==cur),sd=saldo(cur);
+  const sh=sheet(`<h3>Ajustar deuda de ${esc(c.n)}</h3><p class="note" style="margin-top:0">Hoy debe ${gs(sd)}. Poné cuánto debería deber y la app anota la diferencia como ajuste, con fecha.</p>
+  <label class="note" for="an" style="display:block;margin:0 0 4px">Nuevo saldo</label><input class="f" id="an" inputmode="numeric" value="${Math.round(sd).toLocaleString('es-PY')}">
+  <label class="note" for="ao" style="display:block;margin:10px 0 4px">Motivo</label><input class="f" id="ao" placeholder="Ej: descuento, redondeo, deuda anterior del cuaderno">
+  <div style="height:12px"></div><button class="btn" id="oka">Guardar ajuste</button>`);
+  sh.querySelector('#oka').onclick=()=>{const nv=num(sh.querySelector('#an').value),df=nv-sd,o=sh.querySelector('#ao').value.trim()||'Ajuste';if(!df){sh.remove();return}
+   const u=addMoves([{id:'m'+Date.now(),c:cur,t:df>0?'v':'p',d:Date.now(),tot:Math.abs(df),items:[],nota:o}]);sh.remove();render();toast('Saldo ajustado a '+gs(nv),u)}}
+ else if(b.id=='cpst'){try{await navigator.clipboard.writeText(stmtText(cur));toast('Estado de cuenta copiado')}catch(err){toast('No se pudo copiar')}}
  else if(b.id=='delcl'){const c=S.cl.find(x=>x.id==cur);confirmSheet(`¿Borrar a ${esc(c.n)} y todo su historial?`,()=>{S.cl=S.cl.filter(x=>x!==c);S.m=S.m.filter(x=>x.c!=c.id);save();go('clientes');toast('Cliente borrado')})}
  else if(b.id=='editcl'){const c=S.cl.find(x=>x.id==cur);const s=sheet(`<h3>Editar cliente</h3><input class="f" id="en" value="${esc(c.n)}" style="margin-bottom:10px"><input class="f" id="et" inputmode="tel" value="${esc(c.t||'')}" placeholder="Teléfono"><div style="height:12px"></div><button class="btn" id="oke">Guardar</button>`);s.querySelector('#oke').onclick=()=>{const n=s.querySelector('#en').value.trim();if(!n)return;c.n=n;c.t=s.querySelector('#et').value.trim();save();s.remove();render()}}
  else if(b.id=='dellot'){confirmSheet('¿Borrar esta compra?',()=>{S.lots=S.lots.filter(x=>x.id!=curLot);save();go('compras');toast('Compra borrada')})}
