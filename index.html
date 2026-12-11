@@ -150,7 +150,7 @@ footer.band{background:var(--red);color:#fff;padding-block:22px}
 {
 const KEY='libreta-app-v1';
 const DAY=864e5, now=Date.now();
-const CAT={novillo:'Novillo',vaquilla:'Vaquilla',vaca:'Vaca'};
+const CAT={novillo:'Novillo',vaquilla:'Vaquilla',vaca:'Vaca',ternera:'Ternera',toro:'Toro'};
 const PCT={'Costilla':.20,'Carnaza':.12,'Molida común':.14,'Molida especial':.06,'Vacío':.03,'Lomo':.02,'Picaña':.012,'Puchero':.10,'Osobuco':.05,'Matambre':.015};
 const canal=l=>l.modo=='pie'?l.kg*l.rend/100:l.kg;
 const PZ={'Cuarto delantero':.48,'Cuarto trasero':.52,'Pistola':0,'Costillar entero':0,'Paleta entera':0,'Pierna (rueda)':0,'Garrón entero':0,'Cogote entero':0,'Pecho entero':0,'Falda entera':0,'Lomo entero':0,'Vacío entero':0,'Matambre entero':0,'Menudencias':0,'Hueso y grasa':0};
@@ -176,7 +176,7 @@ const seed=()=>{
  v('c3',12,[['Carnaza',6],['Pollo entero',8]]),p('c3',8,200000),v('c3',3,[['Molida común',5],['Muslo',4]]),v('c3',0,[['Puchero',4]]),
  v('c4',30,[['Bondiola',1.5]]),
  v('c5',2,[['Lomo',1]]),p('c5',0,78000)];
- const buy={gancho:{novillo:24000,vaquilla:23500,vaca:22000},pie:{novillo:12500,vaquilla:12000,vaca:11000}};
+ const buy={gancho:{novillo:24000,vaquilla:23500,vaca:22000,ternera:25000,toro:21000},pie:{novillo:12500,vaquilla:12000,vaca:11000,ternera:13000,toro:10500}};
  const L=(d,modo,cat,kg,rend)=>{const l={id:'l'+d,d:now-d*DAY,modo,cat,kg,p:buy[modo][cat],rend};l.cuts=desp(canal(l));return l};
  const lots=[L(9,'gancho','novillo',118),L(4,'pie','vaca',410,52)];
  return {cuts,cl,m,buy,lots};
@@ -185,6 +185,7 @@ const blank=()=>{const z=seed();return{cuts:z.cuts,buy:z.buy,cl:[],m:[],lots:[]}
 let S=null; try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(S&&!S.lots){S.lots=[];S.buy=seed().buy}
 if(S&&!S.tipo)S.tipo='carniceria';
+if(S){const B=seed().buy;for(const m in B)for(const c in B[m])if(!S.buy[m][c])S.buy[m][c]=B[m][c]}
 if(S){S.cuts.forEach(c=>{if(c.a=='mvaca'&&(c.n=='Paleta'||c.n=='Garrón'))c.n+=c.n=='Paleta'?' entera':' entero'});seed().cuts.forEach((c,i)=>{if(!S.cuts.some(x=>x.n==c.n&&x.a==c.a))S.cuts.push({...c,id:'s'+i})})}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('No se pudo guardar en este celular')}};
@@ -204,6 +205,7 @@ const stock=()=>{if(!S.lots.length)return[];const since=Math.min(...S.lots.map(l
  S.m.filter(x=>x.t=='v'&&x.d>=since).forEach(x=>x.items.forEach(i=>{if(i.n in t)t[i.n]-=i.kg}));
  return Object.entries(t).map(([n,kg])=>({n,kg:Math.max(0,Math.round(kg*10)/10),p:price(n)}))};
 const MODO={gancho:'Al gancho',pie:'En pie'};
+const lname=l=>l.modo=='suelta'?'Mercadería · '+esc(Object.keys(l.cuts)[0]||'')+(CAT[l.cat]?' · '+CAT[l.cat]:''):MODO[l.modo]+' · '+CAT[l.cat];
 const scr=document.getElementById('scr'), phone=document.getElementById('phone');
 document.getElementById('hoy').textContent=new Date().toLocaleDateString('es-PY',{weekday:'short',day:'numeric',month:'short'});
 let curLot=null;
@@ -251,16 +253,16 @@ cliente(){
 compras(){
  const st=stock(),kg=st.reduce((s,x)=>s+x.kg,0),val=st.reduce((s,x)=>s+x.kg*x.p,0);
  return `<div class="big"><small>Mercadería en cámara</small><strong>${kgf(kg)}</strong><small>Vale ${gs(val)} a precio de venta</small></div>
- <button class="btn" id="newlot" style="margin:12px 0 18px">+ Cargar compra de animal</button>
- <h3>Compras</h3><div class="list">${S.lots.slice().sort((a,b)=>b.d-a.d).map(l=>{const r=res(l);return `<button class="it" data-lot="${l.id}"><span class="nm"><b>${MODO[l.modo]} · ${CAT[l.cat]} · ${kgf(l.kg)}</b><small>${fdate(l.d)} · costó ${gs(r.cost)}</small></span><span class="am" style="color:var(--ok)">+${gs(r.gan)}</span></button>`}).join('')||'<p class="empty">Todavía no cargaste compras</p>'}</div>
+ <div class="btns" style="margin:12px 0 18px"><button class="btn" id="newlot">+ Compra de animal</button><button class="btn sec" id="newstk">+ Cargar mercadería</button></div>
+ <h3>Compras</h3><div class="list">${S.lots.slice().sort((a,b)=>b.d-a.d).map(l=>{const r=res(l);return `<button class="it" data-lot="${l.id}"><span class="nm"><b>${lname(l)} · ${kgf(l.kg)}</b><small>${fdate(l.d)} · costó ${gs(r.cost)}</small></span><span class="am" style="color:var(--ok)">+${gs(r.gan)}</span></button>`}).join('')||'<p class="empty">Todavía no cargaste compras</p>'}</div>
  <h3 style="margin-top:18px">Lo que queda</h3>${st.filter(s=>s.kg>0||!S.lots.some(l=>l.pz)).map(s=>`<div class="pr"><span>${esc(s.n)}</span><b class="${s.kg<5?'late':''}">${s.kg<5?'Queda poco · ':''}${kgf(s.kg)}</b></div>`).join('')}`;
 },
 lote(){
  const l=S.lots.find(x=>x.id==curLot),r=res(l);
  return `<button class="back" data-go="compras">‹ Compras</button>
- <div class="big"><small>${MODO[l.modo]} · ${CAT[l.cat]} · ${fdate(l.d)}</small><strong>${gs(r.gan)}</strong><small>Ganancia si vendés todo (${Math.round(r.margen*100)}% sobre el costo)</small></div>
- <div class="row2"><div class="mini"><small>Costo del animal</small><b>${gs(r.cost)}</b></div><div class="mini"><small>Venta total</small><b>${gs(r.venta)}</b></div></div>
- <div class="row2" style="margin-top:-8px"><div class="mini"><small>Carne ${l.modo=='pie'?'(rinde '+l.rend+'%)':'al gancho'}</small><b>${kgf(r.cn)}</b></div><div class="mini"><small>Costo real por kg vendible</small><b>${gs(r.ck?r.cost/r.ck:0)}</b></div></div>
+ <div class="big"><small>${lname(l)} · ${fdate(l.d)}</small><strong>${gs(r.gan)}</strong><small>Ganancia si vendés todo (${Math.round(r.margen*100)}% sobre el costo)</small></div>
+ <div class="row2"><div class="mini"><small>${l.modo=='suelta'?'Costo':'Costo del animal'}</small><b>${gs(r.cost)}</b></div><div class="mini"><small>Venta total</small><b>${gs(r.venta)}</b></div></div>
+ <div class="row2" style="margin-top:-8px"><div class="mini"><small>${l.modo=='pie'?'Carne (rinde '+l.rend+'%)':l.modo=='suelta'?'Kilos cargados':'Carne al gancho'}</small><b>${kgf(r.cn)}</b></div><div class="mini"><small>Costo real por kg vendible</small><b>${gs(r.ck?r.cost/r.ck:0)}</b></div></div>
  <h3>${l.pz?'Piezas: kilos de cada una':'Desposte: kilos de cada corte'}</h3>
  ${S.tipo=='ambos'?`<div class="seg"><button data-dm="ct" aria-pressed="${!l.pz}">En cortes</button><button data-dm="pz" aria-pressed="${!!l.pz}">En piezas enteras</button></div>`:''}
  ${Object.entries(l.cuts).map(([n,k])=>`<label class="pr"><span>${esc(n)}<small>${gs(k*price(n))} a ${gs(price(n))}/kg</small></span><input class="f" inputmode="decimal" data-lk="${esc(n)}" value="${String(k).replace('.',',')}" aria-label="Kilos de ${esc(n)}"></label>`).join('')}
@@ -309,7 +311,7 @@ const render=()=>{
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.v==tab));
 };
 const go=v=>{view=v;render();scr.scrollTop=0};
-const backupBanner=()=>{if(S.demo)return `<button class="banner" id="exitdemo">Estás viendo datos de ejemplo. Tocá aquí para empezar con tu carnicería.</button>`;const n=S.cl.length+S.m.length;if(n<5)return '';const d=S.lastBk?Math.floor((Date.now()-S.lastBk)/DAY):999;return d>=7?`<button class="banner" data-go="precios">${S.lastBk?'Tu última copia de seguridad fue hace '+d+' días.':'Todavía no hiciste una copia de seguridad.'} Tocá aquí para hacerla.</button>`:''};
+const backupBanner=()=>{if(!S.demo&&!S.lots.length)return `<button class="banner" data-go="compras">Empezá cargando la mercadería que tenés: tocá aquí y después Cargar mercadería.</button>`;if(S.demo)return `<button class="banner" id="exitdemo">Estás viendo datos de ejemplo. Tocá aquí para empezar con tu carnicería.</button>`;const n=S.cl.length+S.m.length;if(n<5)return '';const d=S.lastBk?Math.floor((Date.now()-S.lastBk)/DAY):999;return d>=7?`<button class="banner" data-go="precios">${S.lastBk?'Tu última copia de seguridad fue hace '+d+' días.':'Todavía no hiciste una copia de seguridad.'} Tocá aquí para hacerla.</button>`:''};
 const backupData=()=>JSON.stringify({app:'libreta-carnicera',v:1,fecha:new Date().toISOString(),data:S});
 const backupName=()=>'libreta-'+(S.shop||'carniceria').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+new Date().toLocaleDateString('en-CA')+'.json';
 const doBackup=async(share)=>{const blob=new Blob([backupData()],{type:'application/json'}),file=new File([blob],backupName(),{type:'application/json'});
@@ -366,6 +368,24 @@ const payDlg=c=>{
  });
 };
 
+const newStock=()=>{
+ const list=S.cuts.filter(c=>anims().some(a=>a[0]==c.a));
+ const d=sheet(`<h3>Cargar mercadería</h3>
+ <label class="note" for="sp" style="display:block;margin:0 0 4px">Producto</label><select class="f" id="sp">${anims().map(([k,n])=>`<optgroup label="${n}">${list.filter(c=>c.a==k).map(c=>`<option value="${c.id}">${esc(c.n)}</option>`).join('')}</optgroup>`).join('')}</select>
+ <div id="scw"><label class="note" for="scat" style="display:block;margin:10px 0 4px">Clase de animal</label><select class="f" id="scat"><option value="">Sin especificar</option>${Object.entries(CAT).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
+ <label class="note" for="sk" style="display:block;margin:10px 0 4px">Kilos que tenés</label><input class="f" id="sk" inputmode="decimal" placeholder="Ej: 25">
+ <label class="note" for="sv" style="display:block;margin:10px 0 4px">Precio de venta por kilo</label><input class="f" id="sv" inputmode="numeric">
+ <label class="note" for="sc" style="display:block;margin:10px 0 4px">Cuánto te costó el kilo (opcional)</label><input class="f" id="sc" inputmode="numeric" placeholder="Para calcular tu ganancia">
+ <div class="mini" id="ss" style="margin:12px 0"></div>
+ <button class="btn" id="okstk">Guardar</button>`);
+ const $=i=>d.querySelector('#'+i),cut=()=>S.cuts.find(c=>c.id==$('sp').value);
+ const upd=()=>{const k=num($('sk').value),v=num($('sv').value),c=num($('sc').value);$('ss').innerHTML=`<small>Si vendés todo</small><b>${gs(k*v)}</b><small>${c?'Ganancia '+gs(k*(v-c)):'Poné el costo para ver la ganancia'}</small>`};
+ const vis=()=>{$('scw').style.display=['vaca','mvaca'].includes(cut().a)?'':'none'};
+ $('sv').value=cut().p;upd();vis();
+ $('sp').addEventListener('change',()=>{$('sv').value=cut().p;upd();vis()});d.addEventListener('input',upd);
+ $('okstk').onclick=()=>{const k=num($('sk').value),v=num($('sv').value),c=cut();if(!(k>0))return $('sk').focus();if(v>0)c.p=v;
+  S.lots.push({id:'l'+Date.now(),d:Date.now(),modo:'suelta',cat:['vaca','mvaca'].includes(c.a)?$('scat').value:'',kg:k,p:num($('sc').value),rend:100,cuts:{[c.n]:k}});save();d.remove();go('compras');toast(kgf(k)+' de '+c.n+' cargados')};
+};
 const newLot=()=>{
  let modo='gancho',cat='novillo';
  const d=sheet(`<h3>Nueva compra</h3>
@@ -437,9 +457,10 @@ scr.addEventListener('click',async e=>{
  else if(b.id=='newcl')newClient();
  else if(d.lot){curLot=d.lot;go('lote')}
  else if(b.id=='newlot')newLot();
+ else if(b.id=='newstk')newStock();
  else if(b.id=='cplot'||b.id=='cppl'){
   let t;
-  if(b.id=='cplot'){const l=S.lots.find(x=>x.id==curLot),r=res(l);t=`Compra ${MODO[l.modo]} ${CAT[l.cat]} ${new Date(l.d).toLocaleDateString('es-PY')}\nKilos\t${l.kg}\nCosto\t${Math.round(r.cost)}\n\nCorte\tKg\tPrecio/kg\tVenta\n`+Object.entries(l.cuts).map(([n,k])=>`${n}\t${String(k).replace('.',',')}\t${price(n)}\t${Math.round(k*price(n))}`).join('\n')+`\n\nVenta total\t${Math.round(r.venta)}\nGanancia\t${Math.round(r.gan)}`}
+  if(b.id=='cplot'){const l=S.lots.find(x=>x.id==curLot),r=res(l);t=`Compra ${lname(l)} ${new Date(l.d).toLocaleDateString('es-PY')}\nKilos\t${l.kg}\nCosto\t${Math.round(r.cost)}\n\nCorte\tKg\tPrecio/kg\tVenta\n`+Object.entries(l.cuts).map(([n,k])=>`${n}\t${String(k).replace('.',',')}\t${price(n)}\t${Math.round(k*price(n))}`).join('\n')+`\n\nVenta total\t${Math.round(r.venta)}\nGanancia\t${Math.round(r.gan)}`}
   else{t='Cliente\tFiado\tPagado\tSaldo\n'+S.cl.map(c=>{const ms=S.m.filter(x=>x.c==c.id),f=ms.filter(x=>x.t=='v').reduce((s,x)=>s+x.tot,0),p=ms.filter(x=>x.t=='p').reduce((s,x)=>s+x.tot,0);return `${c.n}\t${f}\t${p}\t${f-p}`}).join('\n')}
   try{await navigator.clipboard.writeText(t);toast('Planilla copiada')}catch(err){toast('No se pudo copiar en esta vista')}
  }
