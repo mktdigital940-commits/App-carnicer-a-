@@ -205,7 +205,7 @@ const lotA=l=>l.a||(l.modo=='suelta'?cutA(Object.keys(l.cuts)[0]):(l.pz?'mvaca':
 const key=(a,n,cat)=>a+'|'+n+'|'+(VAC(a)?cat||'':'');
 const priceOf=(a,n,cat)=>{const k=key(a,n,cat);return S.cp&&S.cp[k]!=null?S.cp[k]:(S.cuts.find(c=>c.a==a&&c.n==n)||S.cuts.find(c=>c.n==n)||{p:0}).p};
 const dIn=t=>new Date(t).toLocaleDateString('en-CA');
-const dOut=(v,keep)=>{if(!v)return keep||Date.now();const[y,m,dd]=v.split('-').map(Number);const t=new Date(keep||Date.now());const r=new Date(y,m-1,dd,t.getHours(),t.getMinutes());return r.getTime()};
+const dOut=(v,keep)=>{if(!v||v==dIn(keep||Date.now()))return keep||Date.now();const[y,m,dd]=v.split('-').map(Number);const t=new Date(keep||Date.now());const r=new Date(y,m-1,dd,t.getHours(),t.getMinutes());return r.getTime()};
 const dTxt=t=>new Date(t).toLocaleDateString('es-PY',{day:'2-digit',month:'2-digit',year:'numeric'});
 const mdesc=x=>x.t=='p'?'Pago'+(x.nota?' ('+x.nota+')':''):(x.items&&x.items.length?x.items.map(i=>iname(i)+' '+kgf(i.kg)).join(', '):'Fiado')+(x.nota?' ('+x.nota+')':'');
 const ledger=cid=>{let b=0;return S.m.filter(x=>x.c==cid).sort((a,b)=>a.d-b.d).map(x=>{b+=x.t=='v'?x.tot:-x.tot;return{...x,bal:b}})};
@@ -286,7 +286,7 @@ lote(){
 cuenta(){
  const c=S.cl.find(x=>x.id==cur),L=ledger(cur),f=L.filter(x=>x.t=='v').reduce((s,x)=>s+x.tot,0),p=L.filter(x=>x.t=='p').reduce((s,x)=>s+x.tot,0),n=x=>gs(x).replace('Gs. ','');
  return `<button class="back" data-go="cliente">‹ ${esc(c.n)}</button><h3>Estado de cuenta</h3><p class="note" style="margin-top:0">${esc(S.shop||'')} · al ${dTxt(Date.now())}</p>
- <table class="pl"><thead><tr><th>Fecha</th><th>Detalle</th><th>Movimiento</th><th>Saldo</th></tr></thead><tbody>${L.map(x=>`<tr><td>${dTxt(x.d).slice(0,5)}</td><td style="text-align:left">${esc(mdesc(x))}</td><td class="${x.t=='p'?'':'late'}" style="${x.t=='p'?'color:var(--ok)':''}">${x.t=='p'?'−':'+'}${n(x.tot)}</td><td>${n(x.bal)}</td></tr>`).join('')}</tbody>
+ <table class="pl"><thead><tr><th>Fecha</th><th style="text-align:left">Detalle</th><th>Movimiento</th><th>Saldo</th></tr></thead><tbody>${L.map(x=>`<tr><td>${dTxt(x.d).slice(0,5)}</td><td style="text-align:left">${esc(mdesc(x))}</td><td class="${x.t=='p'?'':'late'}" style="${x.t=='p'?'color:var(--ok)':''}">${x.t=='p'?'−':'+'}${n(x.tot)}</td><td>${n(x.bal)}</td></tr>`).join('')}</tbody>
  <tfoot><tr><td colspan="2">Fiado ${n(f)} · Pagado ${n(p)}</td><td>Saldo</td><td>${n(f-p)}</td></tr></tfoot></table>
  <p class="note">Montos en guaraníes.</p>
  <div class="btns"><button class="btn" id="wa">Mandar por WhatsApp</button><button class="btn sec" id="cpst">Copiar</button></div>`;
